@@ -392,58 +392,6 @@ def check_flood(uid):
     times.append(now); FLOOD[uid] = times
     return len(times) >= FLOOD_LIMIT
 
-SUBSCRIPTION_CHANNEL = "@florin_cpm2"
-
-
-def is_subscribed(uid):
-    try:
-        member = bot.get_chat_member(SUBSCRIPTION_CHANNEL, uid)
-        return member.status in ("member", "administrator", "creator")
-    except Exception as e:
-        print("subscription check:", e)
-        return False
-
-
-def require_subscription(cid, user):
-    try:
-        bot.restrict_chat_member(cid, user.id, permissions=types.ChatPermissions(can_send_messages=False))
-    except Exception as e:
-        print("subscription restrict:", e)
-        return False
-    kb = types.InlineKeyboardMarkup()
-    kb.row(types.InlineKeyboardButton("📢 Подписаться на группу", url="https://t.me/florin_cpm2"))
-    kb.row(types.InlineKeyboardButton("✅ Проверить подписку", callback_data=f"subcheck_{cid}_{user.id}"))
-    try:
-        bot.send_message(cid, f"🔒 {uname(user)}, чтобы писать в группе, подпишитесь на @florin_cpm2 и нажмите «Проверить подписку».", reply_markup=kb)
-    except Exception as e:
-        print("subscription prompt:", e)
-    return True
-
-
-@bot.callback_query_handler(func=lambda c: c.data and c.data.startswith("subcheck_"))
-def cb_subscription_check(call):
-    try:
-        payload = call.data[len("subcheck_"):]
-        scid, suid = payload.rsplit("_", 1)
-        cid, uid = int(scid), int(suid)
-    except Exception:
-        return bot.answer_callback_query(call.id, "Ошибка проверки.")
-    if call.from_user.id != uid:
-        return bot.answer_callback_query(call.id, "Эта кнопка не для вас.", show_alert=True)
-    if not is_subscribed(uid):
-        return bot.answer_callback_query(call.id, "Вы ещё не подписались на @florin_cpm2.", show_alert=True)
-    try:
-        # Если включена капча, сначала оставляем пользователя ограниченным и запускаем её.
-        if get_setting(cid, "captcha_en") and start_captcha(cid, call.from_user):
-            bot.answer_callback_query(call.id, "Подписка подтверждена. Пройдите капчу в группе.")
-        else:
-            _unrestrict(cid, uid)
-            bot.answer_callback_query(call.id, "Подписка подтверждена! Теперь можно писать.")
-            send_welcome(cid, call.from_user)
-    except Exception as e:
-        print("subscription unlock:", e)
-        bot.answer_callback_query(call.id, "Не удалось снять ограничение. Обратитесь к администратору.", show_alert=True)
-
 @bot.message_handler(content_types=["new_chat_members"])
 def welcome_new(message):
     register_chat(message.chat)
@@ -452,9 +400,6 @@ def welcome_new(message):
         if user.is_bot: continue
         ensure_user(user)
         log(f"Новый участник: {uname(user, False)} (id={user.id})")
-        if not is_chat_admin(cid, user.id) and not is_subscribed(user.id):
-            require_subscription(cid, user)
-            continue
         if get_setting(cid, "captcha_en") and not is_chat_admin(cid, user.id) and start_captcha(cid, user):
             continue
         send_welcome(cid, user)
@@ -1316,7 +1261,7 @@ def cb_giveaway(call):
 @bot.message_handler(commands=["rules","правила"])
 def cmd_rules(m):
     cid=m.chat.id
-    text=kv_get(f"rules_{cid}", '❄️ <b>ПРАВИЛА ГРУППЫ FLORIN CPM2</b> ❄️\n━━━━━━━━━━━━━━━━━━━━\n1. 🤝 <b>Уважение.</b> Общайтесь спокойно. Запрещены оскорбления, травля, угрозы и провокации.\n2. 🚫 <b>Без мата и токсичности.</b> Не устраивайте ссоры и не переходите на личности.\n3. 📵 <b>Без спама.</b> Не флудите, не отправляйте повторяющиеся сообщения и бессмысленные цепочки.\n4. 🔗 <b>Без рекламы.</b> Ссылки, самореклама, приглашения в другие чаты и продвижение проектов — только с разрешения администрации.\n5. 🚗 <b>Тема группы — Car Parking Multiplayer 2.</b> Обсуждайте игру, машины, тюнинг, обновления, обмен опытом и игровые события.\n6. ⚠️ <b>Честная игра и сделки.</b> Запрещены обман, мошенничество, выдача себя за другого игрока и намеренное введение участников в заблуждение.\n7. 🔒 <b>Безопасность.</b> Не публикуйте чужие личные данные, номера телефонов, пароли и приватную переписку без согласия.\n8. 🖼️ <b>Контент.</b> Запрещены материалы 18+, шокирующий контент и файлы/ссылки, способные навредить участникам.\n9. 👮 <b>Администрация.</b> Выполняйте законные требования модераторов. Спорные ситуации решайте спокойно, через личное обращение к администрации.\n10. 🎮 <b>Честные игровые обсуждения.</b> Не выдавайте слухи за официальные новости; отмечайте непроверенную информацию.\n━━━━━━━━━━━━━━━━━━━━\n⚖️ <b>Наказания:</b> предупреждение, временное ограничение общения или удаление из группы — в зависимости от нарушения.\n🔨 <b>3 предупреждения = бан.</b> За серьёзные нарушения администрация может выдать бан сразу.\n\n🎄 Спасибо, что помогаете сохранять Florin CPM2 дружной и уютной зимней командой! ❄️')
+    text=kv_get(f"rules_{cid}", '❄️ <b>ПРАВИЛА ГРУППЫ FLORIN CPM2</b> ❄️\n━━━━━━━━━━━━━━━━━━━━\n1. 🤝 <b>Уважение.</b> Уважайте всех участников и игроков.\n2. 🚫 <b>Без оскорблений.</b> Запрещены оскорбления, травля и провокации.\n3. 📵 <b>Без спама и флуда.</b> Не засоряйте чат повторяющимися сообщениями.\n4. 🔗 <b>Без рекламы.</b> Реклама других групп и проектов — только с разрешения администрации.\n5. 🚗 <b>Тема группы — Car Parking Multiplayer 2.</b> Обсуждаем игру, машины, тюнинг и игровые события.\n6. 🤝 <b>Честность.</b> Запрещены обман, скам и мошенничество с аккаунтами или сделками.\n7. 👮 <b>Не выдавайте себя за администрацию.</b> Запрещено притворяться модератором или владельцем группы.\n8. ⚖️ <b>Решения администрации.</b> Соблюдайте требования администрации и решайте споры спокойно.\n━━━━━━━━━━━━━━━━━━━━\n🔨 <b>Наказания:</b> предупреждение, мут или бан в зависимости от нарушения. За серьёзные нарушения бан может быть выдан без предупреждения.\n🎮 Приятного общения и удачных заездов!')
     kb=types.InlineKeyboardMarkup()
     kb.row(types.InlineKeyboardButton("✅ Прочитал(а)",callback_data="rules_ok"))
     bot.reply_to(m,text,reply_markup=kb)
