@@ -1,2 +1,2 @@
-pyTelegramBotAPI
-python-dotenv
+pyTelegramBotAPI>=4.27
+python-dotenv>=1.0
